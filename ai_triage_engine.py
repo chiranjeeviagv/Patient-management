@@ -1,8 +1,19 @@
+import io
 import numpy as np
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 from sklearn.ensemble import RandomForestClassifier
+
+try:
+    from pypdf import PdfReader  # Add `pypdf` to requirements.txt if needed
+except ImportError:
+    PdfReader = None
+
+try:
+    import docx  # Add `python-docx` to requirements.txt if needed
+except ImportError:
+    docx = None
 
 # 1. Clinical Knowledge Base for Symptom-to-Specialty Triage (20+ Specialties)
 SPECIALTY_CORPUS = {
@@ -25,18 +36,16 @@ SPECIALTY_CORPUS = {
     "Dental & Maxillofacial": "toothache gum bleeding jaw pain cavity wisdom tooth root canal",
     "Rheumatology": "autoimmune lupus joint stiffness chronic inflammation fibromyalgia",
     "Hematology": "anemia low hemoglobin bleeding disorder clotting bruising fatigue",
-    "Emergency & Critical Care": "unconscious severe bleeding trauma accident acute chest pain anaphylaxis"
+    "Emergency & Critical Care": "unconscious severe bleeding trauma accident acute chest pain anaphylaxis",
 }
+
 
 class ClinicalAIEngine:
     def __init__(self):
-        # Train TF-IDF Vectorizer on clinical symptom corpus
         self.specialties = list(SPECIALTY_CORPUS.keys())
         self.corpus = list(SPECIALTY_CORPUS.values())
         self.vectorizer = TfidfVectorizer(stop_words="english", ngram_range=(1, 2))
         self.tfidf_matrix = self.vectorizer.fit_transform(self.corpus)
-
-        # Train Random Forest Classifier for Appointment No-Show Risk
         self.noshow_model = self._train_noshow_model()
 
     def recommend_specialty(self, symptom_text: str, top_k: int = 3):
@@ -48,8 +57,10 @@ class ClinicalAIEngine:
         similarities = cosine_similarity(query_vec, self.tfidf_matrix).flatten()
         top_indices = similarities.argsort()[::-1][:top_k]
 
-        # Determine Triage Urgency Level
-        urgent_keywords = {"chest pain", "unconscious", "bleeding", "stroke", "seizure", "breathing", "trauma"}
+        urgent_keywords = {
+            "chest pain", "unconscious", "bleeding", "stroke",
+            "seizure", "breathing", "trauma", "anaphylaxis",
+        }
         is_urgent = any(kw in symptom_text.lower() for kw in urgent_keywords)
         urgency = "🔴 High / Urgent" if is_urgent else "🟢 Standard Outpatient"
 
@@ -63,11 +74,59 @@ class ClinicalAIEngine:
             results.append(("General Medicine", 15.0, urgency))
         return results
 
+    def extract_document_text(self, uploaded_file, max_chars: int = 1500) -> str:
+        """Extracts plain text from uploaded .pdf, .docx, or .txt files."""
+        if uploaded_file is None:
+            return ""
+        name = uploaded_file.name.lower()
+        raw_bytes = uploaded_file.getvalue()
+
+        if name.endswith(".txt"):
+            text = raw_bytes.decode("utf-8", errors="ignore")
+        elif name.endswith(".pdf") and PdfReader is not None:
+            reader = PdfReader(io.BytesIO(raw_bytes))
+            text = "\n".join((page.extract_text() or "") for page in reader.pages)
+        elif name.endswith(".docx") and docx is not None:
+            doc = docx.Document(io.BytesIO(raw_bytes))
+            text = "\n".join(p.text for p in doc.paragraphs if p.text.strip())
+        else:
+            return f"[Uploaded `{uploaded_file.name}`; install `pypdf` and `python-docx` to parse text automatically.]"
+
+        cleaned = " ".join(text.split())
+        return cleaned[:max_chars] if cleaned else f"[No readable text found in `{uploaded_file.name}`.]"
+
+    def triage(
+        self,
+        symptom_text: str,
+        age_group: str = "31 – 45 yrs",
+        care_context: str = "Standard OPD",
+        language: str = "English",
+        report_excerpt: str = "",
+    ) -> str:
+        """Combines symptom matching, report context, and patient preferences into a summary."""
+        combined_query = f"{symptom_text} {report_excerpt}".strip()
+        if "Pediatric" in age_group and "child" not in combined_query.lower():
+            combined_query = f"child infant {combined_query}"
+
+        matches = self.recommend_specialty(combined_query, top_k=3)
+        primary_dept, primary_score, urgency = matches[0]
+        ranked_str = ", ".join(f"{dept} ({score}%)" for dept, score, _ in matches)
+
+        lines = [
+            f"**Triage Priority:** {urgency} | **Suggested Department:** {primary_dept}",
+            f"**Top Matches:** {ranked_str}",
+            f"**Patient Profile:** {age_group} • {care_context} • Preferred Language: {language}",
+        ]
+        if report_excerpt:
+            lines.append(f"**Report Context Snippet:** {report_excerpt[:240]}...")
+        if "Urgent" in urgency:
+            lines.append("⚠️ **Action:** Proceed immediately to Emergency & Critical Care or call hospital emergency desk.")
+        return "\n\n".join(lines)
+
     def _train_noshow_model(self):
         """Trains a lightweight Random Forest model on historical appointment features."""
         rng = np.random.default_rng(42)
         n_samples = 400
-        # Features: [age, lead_days, is_evening_shift (0=Morning 9-2, 1=Evening 3-9), prior_misses, distance_km]
         age = rng.integers(18, 80, n_samples)
         lead_days = rng.integers(0, 30, n_samples)
         evening_shift = rng.integers(0, 2, n_samples)
@@ -75,7 +134,6 @@ class ClinicalAIEngine:
         distance_km = rng.integers(1, 50, n_samples)
 
         X = np.column_stack([age, lead_days, evening_shift, prior_misses, distance_km])
-        # Synthetic risk probability grounded in healthcare scheduling patterns
         risk_score = (lead_days * 0.02) + (prior_misses * 0.22) + (distance_km * 0.005) - (age * 0.002)
         y = (risk_score > 0.45).astype(int)
 
