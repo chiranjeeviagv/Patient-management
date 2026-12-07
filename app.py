@@ -77,7 +77,10 @@ def text_to_speech_bytes(text: str, lang_label: str) -> bytes | None:
 
 def render_companion_workspace(ai_engine):
     init_companion_state()
+from companion_bar import render_companion_workspace
 
+render_hero(f"🏥 {HOSPITAL_TITLE}", HOSPITAL_SUBTITLE)
+render_companion_workspace(ai_engine)
     # Top Status + Language + Voice Controls
     c1, c2, c3, c4 = st.columns([2.2, 1.5, 1.5, 1.8])
     with c1:
