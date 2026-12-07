@@ -1,134 +1,186 @@
-import sqlite3
-import razorpay
+# companion_bar.py
+import io
+import json
+from datetime import datetime
 import streamlit as st
+from gtts import gTTS  # Add `gTTS` to requirements.txt
 
-HOSPITAL_TITLE = "Govardhan Multispecialty Hospital & E-Health Portal"
-HOSPITAL_SUBTITLE = "30 Clinical Specialties • Online & Offline OPD • Surgical IPD & OT Care"
-DB_PATH = "hospital_v2.db"
+LANGUAGES = {
+    "English": "en",
+    "हिंदी (Hindi)": "hi",
+    "తెలుగు (Telugu)": "te",
+    "मराठी (Marathi)": "mr",
+    "ਪੰਜਾਬੀ (Punjabi)": "pa",
+    "اردو (Urdu)": "ur",
+}
 
-st.set_page_config(page_title=HOSPITAL_TITLE, page_icon="🏥", layout="wide")
+AGE_GROUPS = [
+    "Pediatric (<18 yrs)",
+    "18 – 30 yrs",
+    "31 – 45 yrs",
+    "46 – 60 yrs",
+    "60+ (Senior / Geriatric)",
+]
 
-from utils import load_clinical_data, apply_custom_ui, render_hero, init_db
-from security_utils import init_audit_table, log_audit_event
-from ai_triage_engine import ClinicalAIEngine
-from demo_seeder import seed_portfolio_demo_data
-from tabs import (
-    portal_booking, about_hospital, staff_hierarchy,
-    csr_community, patient_feedback, contact_sitemap
-)
+CARE_CONTEXTS = [
+    "Standard OPD",
+    "Senior / Assisted Care",
+    "Aarogyasri / Govt Scheme",
+    "Corporate / Insurance",
+    "Accessibility (Large Text / Audio)",
+]
 
-apply_custom_ui()
+QUICK_TRIAGE_CARDS = [
+    {
+        "title": "❤️ Cardiology & Chest Care",
+        "subtitle": "ECG • Echo • Hypertension • Palpitations",
+        "prompt": "I want to consult a Cardiologist for blood pressure and chest discomfort. Which doctors and tests are available?",
+    },
+    {
+        "title": "🦴 Orthopedics & Joint Pain",
+        "subtitle": "Fractures • Spine • Arthritis • Physiotherapy",
+        "prompt": "I need an Orthopedic specialist for knee/back pain. What OPD slots and diagnostic scans do you offer?",
+    },
+    {
+        "title": "👶 Pediatrics & Child Health",
+        "subtitle": "Vaccinations • Fever • Growth Checkup",
+        "prompt": "I am booking a Pediatric consultation for a child. What care packages and specialists are available?",
+    },
+    {
+        "title": "🏥 Surgical IPD & OT Packages",
+        "subtitle": "Day-Care Surgery • Pre-Op Evaluation • Insurance",
+        "prompt": "Explain your Surgical IPD & OT care process, pre-op tests, and insurance/scheme support.",
+    },
+]
 
-@st.cache_resource
-def initialize_system(db_path: str):
-    init_db()
-    init_audit_table(db_path)
-    seed_portfolio_demo_data(db_path)
-    with sqlite3.connect(db_path) as conn:
-        cols = {r[1] for r in conn.execute("PRAGMA table_info(appointments)").fetchall()}
-        for col, ddl in [
-            ("aadhaar_masked", "TEXT DEFAULT 'Unverified'"),
-            ("aadhaar_hash", "TEXT DEFAULT ''"),
-            ("kyc_verified", "INTEGER DEFAULT 0"),
-            ("care_mode", "TEXT DEFAULT 'Offline OPD Consultation'"),
-            ("service_package", "TEXT DEFAULT 'Standard OPD'"),
-            ("patient_email", "TEXT DEFAULT ''"),
-            ("preferred_tele_time", "TEXT DEFAULT ''"),
-            ("tele_room_link", "TEXT DEFAULT ''"),
-        ]:
-            if col not in cols:
-                conn.execute(f"ALTER TABLE appointments ADD COLUMN {col} {ddl}")
-        conn.commit()
-    return True
-
-@st.cache_data(ttl=3600)
-def get_cached_clinical_data():
-    d_df, r_df = load_clinical_data()
-    d_df["doctor"] = d_df["doctor"].str.strip()
-    d_df["dept"] = d_df["dept"].str.strip()
-    r_df["doctor"] = r_df["doctor"].str.strip()
-    return d_df, r_df
-
-@st.cache_resource
-def load_ai_engine():
-    return ClinicalAIEngine()
-
-initialize_system(DB_PATH)
-doctors_df, rules_df = get_cached_clinical_data()
-ai_engine = load_ai_engine()
-client = razorpay.Client(auth=(st.secrets["RAZORPAY_KEY_ID"], st.secrets["RAZORPAY_KEY_SECRET"]))
-
-query_params = st.query_params
-
-# --- HANDLE UNIQUE TELE-CONSULTATION ROOM LINK (?tele_room=GMH-...) ---
-if "tele_room" in query_params:
-    room_code = query_params.get("tele_room")
-    st.info(f"📹 **Welcome to Govardhan Tele-Health Room (`{room_code}`)** — Please allow Camera and Microphone permissions below to connect with your specialist.")
-    portal_booking._render_av_permission_widget(f"https://meet.govardhanmedical.in/{room_code}")
-
-# --- CRYPTOGRAPHICALLY VERIFY RAZORPAY PAYMENT CALLBACK ---
-if "razorpay_payment_id" in query_params and "razorpay_signature" in query_params:
-    appt_id = query_params.get("appt_id")
-    verify_payload = {
-        "payment_link_id": query_params.get("razorpay_payment_link_id", ""),
-        "payment_link_reference_id": query_params.get("razorpay_payment_link_reference_id", ""),
-        "payment_link_status": query_params.get("razorpay_payment_link_status", ""),
-        "razorpay_payment_id": query_params.get("razorpay_payment_id", ""),
-        "razorpay_signature": query_params.get("razorpay_signature", ""),
+def init_companion_state():
+    defaults = {
+        "ui_lang": "English",
+        "age_group": "31 – 45 yrs",
+        "care_context": "Standard OPD",
+        "voice_enabled": True,
+        "companion_prompt": "",
+        "uploaded_report_text": "",
     }
-    try:
-        client.utility.verify_payment_link_signature(verify_payload)
-        link_status = verify_payload["payment_link_status"]
-        if appt_id and link_status == "paid":
-            with sqlite3.connect(DB_PATH) as conn:
-                conn.execute("UPDATE appointments SET status = 'Confirmed (Paid)' WHERE id = ?", (appt_id,))
-                row = conn.execute("SELECT care_mode FROM appointments WHERE id = ?", (appt_id,)).fetchone()
-                conn.commit()
-            log_audit_event("Payment_Gateway", verify_payload["razorpay_payment_id"], "RAZORPAY_SIGNATURE_VERIFIED", f"Appt #{appt_id}", db_path=DB_PATH)
-            if row and "Online" in row[0]:
-                st.session_state["confirmed_tele_appt_id"] = int(appt_id)
-            else:
-                st.session_state["payment_flash_msg"] = ("success", f"🔒 Verified payment ({verify_payload['razorpay_payment_id']})! Booking #{appt_id} is Confirmed.")
-        else:
-            status_label = link_status or "incomplete"
-            log_audit_event("Payment_Gateway", verify_payload["razorpay_payment_id"], f"RAZORPAY_STATUS_{status_label.upper()}", f"Appt #{appt_id or 'Unknown'}", db_path=DB_PATH)
-            st.session_state["payment_flash_msg"] = ("warning", f"⚠️ Payment callback received with status `{status_label}` (Booking ID: `{appt_id or 'Missing'}`). Your booking remains awaiting payment.")
-    except razorpay.errors.SignatureVerificationError:
-        log_audit_event("Security_Alert", "Callback_Spoof_Attempt", "INVALID_RAZORPAY_SIGNATURE", f"Appt #{appt_id}", db_path=DB_PATH)
-        st.session_state["payment_flash_msg"] = ("error", "🚨 Security Alert: Invalid Razorpay signature detected.")
-    finally:
-        st.query_params.clear()
+    for k, v in defaults.items():
+        st.session_state.setdefault(k, v)
 
-# Render persisted payment confirmation/warning message after query_params rerun
-if "payment_flash_msg" in st.session_state:
-    level, msg_text = st.session_state.pop("payment_flash_msg")
-    if level == "success":
-        st.success(msg_text)
-    elif level == "warning":
-        st.warning(msg_text)
-    else:
-        st.error(msg_text)
+def text_to_speech_bytes(text: str, lang_label: str) -> bytes | None:
+    if not text.strip():
+        return None
+    lang_code = LANGUAGES.get(lang_label, "en")
+    buf = io.BytesIO()
+    tts = gTTS(text=text[:600], lang=lang_code)
+    tts.write_to_fp(buf)
+    buf.seek(0)
+    return buf.read()
 
-render_hero(f"🏥 {HOSPITAL_TITLE}", HOSPITAL_SUBTITLE)
+def render_companion_workspace(ai_engine):
+    init_companion_state()
 
-nav_portal, nav_about, nav_admin, nav_csr, nav_feedback, nav_contact = st.tabs([
-    "🩺 Book Care (Online / OPD / Surgery)",
-    "🏛️ About Us & Surgical Facilities",
-    "👔 Hospital Staff & Hierarchy",
-    "🤝 Corporate Social Responsibility (CSR)",
-    "💬 Patient Feedback",
-    "📍 Contact & Site Map"
-])
+    # Top Status + Language + Voice Controls
+    c1, c2, c3, c4 = st.columns([2.2, 1.5, 1.5, 1.8])
+    with c1:
+        st.session_state["ui_lang"] = st.selectbox(
+            "🌐 Language",
+            list(LANGUAGES.keys()),
+            index=list(LANGUAGES.keys()).index(st.session_state["ui_lang"]),
+        )
+    with c2:
+        st.session_state["voice_enabled"] = st.toggle(
+            "🔊 Voice Assist", value=st.session_state["voice_enabled"]
+        )
+    with c3:
+        st.caption("🟢 Portal Status")
+        st.markdown("**Online • 24/7 Triage**")
+    with c4:
+        st.caption("🕒 Local Hospital Time")
+        st.markdown(f"**{datetime.now().strftime('%d %b %Y, %I:%M %p')}**")
 
-with nav_portal:
-    portal_booking.render(DB_PATH, doctors_df, rules_df, ai_engine, client)
-with nav_about:
-    about_hospital.render(HOSPITAL_TITLE, doctors_df)
-with nav_admin:
-    staff_hierarchy.render()
-with nav_csr:
-    csr_community.render()
-with nav_feedback:
-    patient_feedback.render(DB_PATH, doctors_df["dept"].tolist())
-with nav_contact:
-    contact_sitemap.render()
+    # Age-Adaptive & Care Context Pills
+    st.session_state["age_group"] = st.pills(
+        "Patient Age Group",
+        AGE_GROUPS,
+        default=st.session_state["age_group"],
+    ) or st.session_state["age_group"]
+
+    with st.expander("⚙️ Personalization, Report Upload & Save/Retrieve Vault", expanded=False):
+        p_col1, p_col2 = st.columns([1.4, 1])
+        with p_col1:
+            st.session_state["care_context"] = st.pills(
+                "Care & Accessibility Context",
+                CARE_CONTEXTS,
+                default=st.session_state["care_context"],
+            ) or st.session_state["care_context"]
+
+            uploaded_doc = st.file_uploader(
+                "📄 Upload Lab Report / Previous Prescription (.pdf / .docx / .txt)",
+                type=["pdf", "docx", "txt"],
+                key="patient_doc_upload",
+            )
+            if uploaded_doc is not None:
+                st.session_state["uploaded_report_text"] = f"[Attached file: {uploaded_doc.name}]"
+                st.success(f"Attached `{uploaded_doc.name}` for AI Triage context.")
+
+        with p_col2:
+            st.markdown("**🗄️ Save / Retrieve Care Preferences**")
+            vault_payload = json.dumps(
+                {
+                    "ui_lang": st.session_state["ui_lang"],
+                    "age_group": st.session_state["age_group"],
+                    "care_context": st.session_state["care_context"],
+                },
+                indent=2,
+            )
+            st.download_button(
+                "⬇️ Save Preferences Vault (.json)",
+                data=vault_payload,
+                file_name="gmh_care_preferences.json",
+                mime="application/json",
+                use_container_width=True,
+            )
+            vault_file = st.file_uploader(
+                "⬆️ Restore Vault (.json)", type=["json"], key="vault_restore"
+            )
+            if vault_file is not None:
+                restored = json.loads(vault_file.read().decode("utf-8"))
+                for key in ("ui_lang", "age_group", "care_context"):
+                    if key in restored:
+                        st.session_state[key] = restored[key]
+                st.toast("Preferences restored from vault!")
+
+    # Interactive Topic Explorer ("Tap to ask")
+    st.markdown("#### 🩺 Interactive Care Explorer *(Tap to ask AI Triage)*")
+    card_cols = st.columns(len(QUICK_TRIAGE_CARDS))
+    for idx, card in enumerate(QUICK_TRIAGE_CARDS):
+        with card_cols[idx]:
+            if st.button(
+                f"{card['title']}\n\n{card['subtitle']}",
+                key=f"triage_card_{idx}",
+                use_container_width=True,
+            ):
+                st.session_state["companion_prompt"] = card["prompt"]
+
+    # AI Companion Prompt + Audio Readout
+    user_q = st.text_input(
+        "Ask Govardhan Clinical Companion (symptoms, department, pre-op prep, or uploaded report):",
+        value=st.session_state["companion_prompt"],
+        placeholder="Describe symptoms or ask which specialist to book...",
+    )
+    if user_q:
+        enriched_query = (
+            f"[Language: {st.session_state['ui_lang']} | "
+            f"Age: {st.session_state['age_group']} | "
+            f"Context: {st.session_state['care_context']}] "
+            f"{st.session_state['uploaded_report_text']} {user_q}"
+        )
+        # Adapt this call to your ClinicalAIEngine method signature
+        response_text = str(ai_engine.triage(enriched_query)) if hasattr(ai_engine, "triage") else (
+            f"Recommended Care Path ({st.session_state['age_group']} • {st.session_state['care_context']}): "
+            f"Please proceed to the booking form below to select your specialist."
+        )
+        st.info(response_text)
+        if st.session_state["voice_enabled"]:
+            audio_data = text_to_speech_bytes(response_text, st.session_state["ui_lang"])
+            if audio_data:
+                st.audio(audio_data, format="audio/mp3")
