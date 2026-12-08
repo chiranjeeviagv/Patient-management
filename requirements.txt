@@ -1,10 +1,4 @@
 streamlit
 pandas
 plotly
-cryptography
-scikit-learn
 reportlab
-fpdf2
-qrcode[pil]
-razorpay
-psycopg2-binary

@@ -2,8 +2,15 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 
-def render(doctors_df=None):
+def render(doctors_df=None, language: str = "English"):
+    from i18n_audio import render_audio_player
     st.subheader("🎥 AI Camera-Based Posture Recognition & Ergonomic Guidance")
+    render_audio_player(
+        "Posture assessment guide: Sit or stand 1.5 to 2 meters from the camera, keep your ears aligned over your shoulders, level both shoulders, and sit upright against lumbar support.",
+        lang_key=language,
+        key_suffix="posture_guide",
+        height=92,
+    )
     st.caption(
         "Real-time browser webcam pose detection powered by **MediaPipe Pose Landmarker (Client-Side Computer Vision)**. "
         "Video frames are processed locally inside your browser for privacy—no video is uploaded or stored on the server."

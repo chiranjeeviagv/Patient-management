@@ -1,12 +1,16 @@
 import streamlit as st
+from i18n_audio import get_lang_ui, render_audio_player
 
 
-def render():
+def render(language: str = "English"):
+    ui = get_lang_ui(language)
     st.subheader("🏨 Hospital Amenities, Patient Facilities & Visitor Guide")
     st.caption(
         "Designed for seamless patient comfort, accessibility, critical care readiness, and family convenience at "
         "Govardhan Multispecialty Hospital (Simhachalam Hills, Visakhapatnam)."
     )
+
+    render_audio_player(ui["directions_text"], lang_key=language, key_suffix="amenities_dir", height=96)
 
     h1, h2, h3, h4 = st.columns(4)
     h1.metric("Emergency & Trauma", "24 × 7", "Dedicated Resuscitation Bay")

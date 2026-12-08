@@ -10,8 +10,8 @@ import streamlit as st
 class HospitalCareAIAgent:
     """
     AI Care & Supply-Chain Assistant for Govardhan Multispecialty Hospital.
-    Supports Gemini API (when GEMINI_API_KEY is configured) and falls back cleanly
-    to deterministic clinical + supply-chain reasoning when offline or unconfigured.
+    Supports Gemini API (when GEMINI_API_KEY is configured) with multi-lingual output
+    and falls back cleanly to deterministic clinical + supply-chain reasoning when offline.
     """
 
     EMERGENCY_KEYWORDS = (
@@ -162,13 +162,14 @@ class HospitalCareAIAgent:
             return None
         return None
 
-    def advise_patient_pathway(self, symptoms_text: str, age: int, care_goal: str) -> dict:
+    def advise_patient_pathway(self, symptoms_text: str, age: int, care_goal: str, language: str = "English") -> dict:
         base = self._rule_based_triage(symptoms_text, age=age, care_goal=care_goal)
         live_ctx = self.get_live_db_context()
         prompt = (
             "You are a structured clinical navigation & care-pathway assistant for Govardhan Multispecialty Hospital "
             "(30 specialties, Visakhapatnam). Provide concise, non-diagnostic care-pathway guidance and next-step questions. "
             "Never claim to diagnose or replace a licensed physician. If emergency symptoms exist, urge immediate emergency care.\n"
+            f"Respond in {language}.\n"
             f"Patient Age: {age} | Goal: {care_goal} | Symptoms/Query: {symptoms_text}\n"
             f"Rule-Engine Match: Dept={base['recommended_dept']}, Specialist={base['recommended_doctor']}, Urgency={base['urgency']}\n"
             f"Live Clinic Context: Active bookings={live_ctx['active_appointments']}, Low-stock alerts={len(live_ctx['low_stock_medicines'])}\n"
@@ -177,10 +178,10 @@ class HospitalCareAIAgent:
         )
         ai_text = self._call_gemini(prompt)
         base["ai_narrative"] = ai_text
-        base["powered_by"] = "Gemini 2.5 Flash + Clinical Rules" if ai_text else "Clinical Rule & Triage Engine (Offline/Fallback Mode)"
+        base["powered_by"] = f"Gemini 2.5 Flash ({language})" if ai_text else "Clinical Rule & Triage Engine (Offline/Fallback Mode)"
         return base
 
-    def chat_assistant(self, user_message: str, mode: str = "Patient Care & Triage Counselor") -> str:
+    def chat_assistant(self, user_message: str, mode: str = "Patient Care & Triage Counselor", language: str = "English") -> str:
         triage = self._rule_based_triage(user_message)
         live_ctx = self.get_live_db_context()
         low_list = ", ".join(live_ctx["low_stock_medicines"][:8]) if live_ctx["low_stock_medicines"] else "None"
@@ -189,6 +190,7 @@ class HospitalCareAIAgent:
             f"You are the {mode} for Govardhan Multispecialty Hospital (30 clinical specialties). "
             "Be clear, structured, practical, and concise. Do not give definitive medical diagnoses; "
             "always advise physician evaluation and highlight emergency care when red flags appear.\n"
+            f"Respond clearly in {language}.\n"
             f"Hospital Live Telemetry: Total Bookings={live_ctx['total_appointments']}, Active={live_ctx['active_appointments']}, "
             f"Completed={live_ctx['completed_appointments']}, Low-Stock Medicines=[{low_list}].\n"
             f"Matched Specialty Hint: {triage['recommended_dept']} ({triage['recommended_doctor']}, Fee ₹{triage['fee']:.0f}, Urgency={triage['urgency']}).\n"

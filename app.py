@@ -7,15 +7,27 @@ from utils import (
     render_hero, init_db, build_prescription_pdf
 )
 from ai_care_agent import HospitalCareAIAgent
-from tabs import amenities_facilities, posture_ai_coach
+from i18n_audio import SUPPORTED_LANGUAGES, get_lang_ui, render_audio_player
+from multi_agents import HospitalMultiAgentOrchestrator
+from tabs import amenities_facilities, posture_ai_coach, facial_symptom_location_agent
 
-HOSPITAL_TITLE = "Govardhan Multispecialty Hospital & E-Health Portal"
-HOSPITAL_SUBTITLE = "30 Clinical Specialties • Hospital Amenities • AI Care Counselor • Live Camera Posture Assessment"
+HOSPITAL_SUBTITLE_FALLBACK = "30 Clinical Specialties • Hospital Amenities • AI Care Counselor • Live Camera Posture Assessment"
 DB_PATH = "hospital_v2.db"
 
-st.set_page_config(page_title=HOSPITAL_TITLE, page_icon="🏥", layout="wide")
+st.set_page_config(page_title="Govardhan Multispecialty Hospital & E-Health Portal", page_icon="🏥", layout="wide")
 apply_custom_ui()
 init_db(DB_PATH)
+
+if "visitor_language" not in st.session_state:
+    st.session_state["visitor_language"] = "English"
+
+lang_choice = st.sidebar.selectbox(
+    "🌐 Visitor Language / भाषा / ਭਾਸ਼ਾ / मराठी / اردو / భాష / மொழி",
+    list(SUPPORTED_LANGUAGES.keys()),
+    index=list(SUPPORTED_LANGUAGES.keys()).index(st.session_state["visitor_language"]),
+)
+st.session_state["visitor_language"] = lang_choice
+ui = get_lang_ui(lang_choice)
 
 
 @st.cache_data(ttl=3600)
@@ -34,25 +46,49 @@ fee_map = dict(zip(doctors_df["doctor"], doctors_df["fee"]))
 symptom_variants = rules_df["symptom"].unique().tolist()
 symptom_to_doc = dict(zip(rules_df["symptom"], rules_df["doctor"]))
 
-render_hero(f"🏥 {HOSPITAL_TITLE}", HOSPITAL_SUBTITLE)
+render_hero(f"🏥 {ui['title']}", ui.get("subtitle", HOSPITAL_SUBTITLE_FALLBACK))
+
+# Top quick-selector + Audio Directions bar for visitors
+top_l, top_r = st.columns([1.2, 2.8], gap="medium")
+with top_l:
+    picked_lang = st.selectbox(
+        ui["lang_label"],
+        list(SUPPORTED_LANGUAGES.keys()),
+        index=list(SUPPORTED_LANGUAGES.keys()).index(st.session_state["visitor_language"]),
+        key="top_lang_select",
+    )
+    if picked_lang != st.session_state["visitor_language"]:
+        st.session_state["visitor_language"] = picked_lang
+        st.rerun()
+with top_r:
+    render_audio_player(ui["directions_text"], lang_key=st.session_state["visitor_language"], key_suffix="hero_dir", height=92)
 
 if "selected_specialty_doc" not in st.session_state:
     st.session_state["selected_specialty_doc"] = None
 
-tab_booking, tab_amenities, tab_posture = st.tabs([
-    "🩺 Book Care & 30 Clinical Specialties",
-    "🏨 Hospital Amenities & Patient Facilities",
-    "🎥 AI Camera Posture Recognition & Guidance",
+tab_booking, tab_amenities, tab_posture, tab_face_loc = st.tabs([
+    ui["tab_booking"],
+    ui["tab_amenities"],
+    ui["tab_posture"],
+    "🧠 Facial Symptom & OPD Directions Agent",
 ])
 
 with tab_amenities:
-    amenities_facilities.render()
+    amenities_facilities.render(language=st.session_state["visitor_language"])
 
 with tab_posture:
-    posture_ai_coach.render(doctors_df)
+    posture_ai_coach.render(doctors_df, language=st.session_state["visitor_language"])
+
+with tab_face_loc:
+    facial_symptom_location_agent.render(
+        doctors_df=doctors_df,
+        rules_df=rules_df,
+        db_path=DB_PATH,
+        language=st.session_state["visitor_language"],
+    )
 
 with tab_booking:
-    st.subheader(f"🏥 Available Clinical Specialties ({len(specialty_cards)} Departments)")
+    st.subheader(f"🏥 {ui['specialties_hdr']} ({len(specialty_cards)} Departments)")
     for row_start in range(0, len(specialty_cards), 4):
         cols = st.columns(4, gap="medium")
         for col_idx, spec in enumerate(specialty_cards[row_start:row_start + 4]):
@@ -66,11 +102,10 @@ with tab_booking:
                         st.session_state["selected_specialty_doc"] = spec["doctor"]
 
     st.markdown("---")
-    st.subheader("🤖 AI Care & Specialty Counselor")
+    st.subheader(ui["ai_hdr"])
     with st.container(border=True):
         st.caption(
-            "Interactive care-pathway guidance across all 30 specialties with emergency red-flag checks and live clinic/pharmacy context. "
-            "Add `GEMINI_API_KEY` in Streamlit Secrets for LLM responses, or use built-in clinical triage fallback anytime."
+            f"Active Language: **{st.session_state['visitor_language']}** • Care-pathway guidance across all 30 specialties with emergency checks and live clinic/pharmacy context."
         )
         ai_agent = HospitalCareAIAgent(db_path=DB_PATH, doctors_df=doctors_df, rules_df=rules_df)
 
@@ -106,7 +141,7 @@ with tab_booking:
             quick_prompt = "Summarize current active appointments and any low-stock pharmacy alerts."
         if q_c3.button("🧭 Apply Suggested Specialist", use_container_width=True, key="btn_ai_apply"):
             last_user = next((m["content"] for m in reversed(st.session_state["ai_counselor_history"]) if m["role"] == "user"), "")
-            adv = ai_agent.advise_patient_pathway(last_user or "general consultation", age=int(counselor_age), care_goal=counselor_goal)
+            adv = ai_agent.advise_patient_pathway(last_user or "general consultation", age=int(counselor_age), care_goal=counselor_goal, language=st.session_state["visitor_language"])
             st.session_state["selected_specialty_doc"] = adv["recommended_doctor"]
             st.success(f"Applied **{adv['recommended_doctor']}** ({adv['recommended_dept']}) to your booking selection below.")
 
@@ -114,22 +149,26 @@ with tab_booking:
             with st.chat_message(msg["role"]):
                 st.markdown(msg["content"])
 
+        latest_assistant_msg = next((m["content"] for m in reversed(st.session_state["ai_counselor_history"]) if m["role"] == "assistant"), ui["directions_text"])
+        render_audio_player(latest_assistant_msg, lang_key=st.session_state["visitor_language"], key_suffix="ai_reply_audio", height=90)
+
         user_ai_input = st.chat_input("Ask the AI Care Counselor about symptoms, specialties, or clinic status...", key="ai_chat_input")
         prompt_to_run = user_ai_input or quick_prompt
         if prompt_to_run:
             st.session_state["ai_counselor_history"].append({"role": "user", "content": prompt_to_run})
             with st.chat_message("user"):
                 st.markdown(prompt_to_run)
-            reply = ai_agent.chat_assistant(prompt_to_run, mode=counselor_mode)
+            reply = ai_agent.chat_assistant(prompt_to_run, mode=counselor_mode, language=st.session_state["visitor_language"])
             st.session_state["ai_counselor_history"].append({"role": "assistant", "content": reply})
             with st.chat_message("assistant"):
                 st.markdown(reply)
+            st.rerun()
 
     st.markdown("---")
     col_left, col_right = st.columns((1.15, 1), gap="large")
 
     with col_left:
-        st.subheader("🩺 Step 1: Pre-Appointment Symptom Enquiry")
+        st.subheader(ui["step1_hdr"])
         with st.container(border=True):
             col_age, col_sym = st.columns((1, 2))
             with col_age:
@@ -168,7 +207,7 @@ with tab_booking:
                 recommended_doc = default_doc
 
         st.markdown("---")
-        st.subheader("🗓️ Step 2: Confirm Appointment Details")
+        st.subheader(ui["step2_hdr"])
         default_idx = specialty_doctors.index(recommended_doc) if recommended_doc in specialty_doctors else 0
         doctor_choice = st.selectbox("Assigned Department Specialist", specialty_doctors, index=default_idx)
         st.caption(f"💳 **Standard Consultation Fee:** ₹{float(fee_map.get(doctor_choice, 500.0)):,.2f}")
@@ -217,8 +256,25 @@ with tab_booking:
                     st.success(f"🎉 Appointment booked with **{doctor_choice}** on {appointment_date} at {appointment_time}!")
                     st.rerun()
 
+        st.markdown("---")
+        with st.expander("🚨 Local Emergency Services Tab (Fire, Police, Ambulance & Helplines)", expanded=True):
+            em_orch = HospitalMultiAgentOrchestrator(db_path=DB_PATH, doctors_df=doctors_df, rules_df=rules_df)
+            sensed_loc_input = st.text_input(
+                "Sensed / Current Patient Location for Emergency Contacts:",
+                value=st.session_state.get("loc_origin_input", "Maharanipeta, Visakhapatnam"),
+                key="lower_left_em_loc",
+            )
+            em_bundle = em_orch.emergency_agent.get_emergency_contacts(location_text=sensed_loc_input)
+            st.caption(f"Showing emergency services for **{em_bundle['location']}**")
+            em_tab_all, em_tab_first = st.tabs(["📞 All Emergency Numbers", "🔊 Audio Emergency Alert"])
+            with em_tab_all:
+                for c_item in em_bundle["contacts"]:
+                    st.markdown(f"- **{c_item['service']}:** `{c_item['number']}` — *{c_item['coverage']}*")
+            with em_tab_first:
+                render_audio_player(em_bundle["spoken_emergency"], lang_key=st.session_state["visitor_language"], key_suffix="em_lower_left", height=92)
+
     with col_right:
-        tab_req, tab_rx = st.tabs(["📋 Active Requests", "📄 Download Prescriptions & Notes"])
+        tab_req, tab_rx = st.tabs([ui["active_req_tab"], ui["rx_tab"]])
         with tab_req:
             with sqlite3.connect(DB_PATH) as conn:
                 df = pd.read_sql_query(
