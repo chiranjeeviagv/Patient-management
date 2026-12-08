@@ -1,4 +1,4 @@
-dept,doctor,icon,desc,fee
+﻿dept,doctor,icon,desc,fee
 Pediatrics,Dr. Pradip (Pediatrics),🧸,Child & adolescent healthcare (Ages 0-15),600.0
 General Medicine,Dr. Sharma (General Medicine),🩺,Fever infections respiratory & primary care,500.0
 ENT,Dr. Rao (ENT),👂,Ear nose throat & sinus treatments,750.0
@@ -7,3 +7,25 @@ Ophthalmology,Dr. Manish (Ophthalmology),👁️,Vision testing eye infections &
 Psychology,Dr. Meera (Psychology),💬,Counseling behavioral therapy & stress management,900.0
 Psychiatry,Dr. Radha (Psychiatry),🌿,Clinical mental health & medication management,1000.0
 Gynecology,Dr. Anjali (Gynecology),🌸,Women's reproductive health & maternity care,850.0
+Cardiology,Dr. Karthik (Cardiology),❤️,Heart failure hypertension ECG & cardiac care,1400.0
+Dermatology,Dr. Sneha (Dermatology),🧴,Skin allergies eczema & fungal infections,750.0
+Orthopedics,Dr. Vikram (Orthopedics),🦴,Joint pain fractures arthritis & spine care,1100.0
+Gastroenterology,Dr. Ramesh (Gastroenterology),🫁,Acid reflux IBS liver & digestive disorders,1200.0
+Pulmonology,Dr. Divya (Pulmonology),🌬️,Asthma COPD chronic cough & lung function,1150.0
+Endocrinology,Dr. Suresh (Endocrinology),🧬,Diabetes thyroid & hormonal metabolism,1100.0
+Nephrology,Dr. Lakshmi (Nephrology),💧,Chronic kidney disease & electrolyte management,1300.0
+Urology,Dr. Arvind (Urology),🔬,Kidney stones prostate & urinary tract care,1250.0
+Oncology,Dr. Nandini (Oncology),🎗️,Cancer screening chemotherapy & supportive care,1800.0
+Rheumatology,Dr. Harish (Rheumatology),🦾,Autoimmune joint disorders & lupus care,1350.0
+Physiotherapy,Dr. Kavitha (Physiotherapy),🏃,Post-op rehabilitation & musculoskeletal therapy,650.0
+Hematology,Dr. Siddharth (Hematology),🩸,Anemia clotting & blood disorder management,1300.0
+Vascular Surgery,Dr. Mohan (Vascular Surgery),🩺,Varicose veins peripheral artery & vascular care,1600.0
+Plastic Surgery,Dr. Priyanka (Plastic Surgery),✨,Reconstructive scar revision & burn care,1700.0
+Geriatrics,Dr. Subramanian (Geriatrics),👴,Senior wellness memory care & polypharmacy,950.0
+Neurosurgery,Dr. Venkat (Neurosurgery),🧠,Brain & spine surgical evaluation & trauma,2000.0
+Cardiothoracic Surgery,Dr. Prasad (Cardiothoracic Surgery),🫀,Bypass valve & thoracic surgical consultation,2200.0
+Hepatology,Dr. Swathi (Hepatology),🏥,Fatty liver cirrhosis & viral hepatitis care,1350.0
+Pain & Palliative Care,Dr. Madhavi (Pain & Palliative Care),🕊️,Chronic pain management & quality-of-life support,950.0
+General Surgery / OT,Dr. Raghu (General Surgery / OT),🔪,Laparoscopic hernia appendectomy & surgical OT,1200.0
+Dentistry & Maxillofacial,Dr. Pooja (Dentistry & Maxillofacial),🦷,Dental implants root canal & oral surgery,600.0
+Emergency & Trauma Care,Dr. Arjun (Emergency & Trauma Care),🚑,24x7 acute trauma resuscitation & critical triage,800.0

@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import sqlite3
+import hashlib
 from datetime import datetime
 import io
 from reportlab.lib.pagesizes import A4
@@ -12,6 +13,12 @@ ALL_TIME_SLOTS = (
     "09:00 AM", "09:30 AM", "10:00 AM", "10:30 AM",
     "11:00 AM", "02:00 PM", "02:30 PM", "03:00 PM", "03:30 PM"
 )
+
+def mask_and_hash_aadhaar(digits: str) -> tuple[str, str]:
+    clean = "".join(c for c in str(digits) if c.isdigit())
+    masked = f"XXXX-XXXX-{clean[-4:]}" if len(clean) >= 4 else "Unverified"
+    ref_hash = hashlib.sha256(clean.encode("utf-8")).hexdigest() if clean else ""
+    return masked, ref_hash
 
 def load_clinical_data():
     for enc in ("utf-8-sig", "cp1252", "latin1"):
@@ -48,12 +55,8 @@ def apply_custom_ui():
         [data-testid="stSidebar"] [data-testid="stAlert"] * {
             color: #162e44 !important;
         }
-        }
         [data-testid="stSidebar"] input {
             color: #1e3d59 !important;
-        }
-        [data-testid="stSidebar"] [data-testid="stAlert"] * {
-            color: #162e44 !important;
         }
         .hero-banner {
             background: linear-gradient(135deg, #1e3d59 0%, #17b978 100%);
@@ -85,117 +88,155 @@ def require_login(role_name, expected_password):
     st.warning("Please provide the correct credentials in the sidebar to unlock this dashboard.")
     return False
 
-def init_db():
-    conn = sqlite3.connect("hospital_v2.db")
-    cursor = conn.cursor()
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS appointments (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            patient_name TEXT NOT NULL,
-            patient_age INTEGER,
-            patient_gender TEXT,
-            patient_contact TEXT,
-            patient_problem TEXT,
-            doctor TEXT NOT NULL,
-            appt_date TEXT NOT NULL DEFAULT '',
-            appt_time TEXT NOT NULL DEFAULT '',
-            status TEXT NOT NULL
+def init_db(db_path: str = "hospital_v2.db"):
+    with sqlite3.connect(db_path) as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS appointments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                patient_name TEXT NOT NULL,
+                patient_age INTEGER,
+                patient_gender TEXT,
+                patient_contact TEXT,
+                patient_email TEXT DEFAULT '',
+                patient_problem TEXT,
+                doctor TEXT NOT NULL,
+                appt_date TEXT NOT NULL DEFAULT '',
+                appt_time TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL,
+                aadhaar_masked TEXT DEFAULT 'Unverified',
+                aadhaar_hash TEXT DEFAULT '',
+                kyc_verified INTEGER DEFAULT 0,
+                care_mode TEXT DEFAULT 'Offline OPD Consultation',
+                service_package TEXT DEFAULT 'Standard OPD',
+                preferred_tele_time TEXT DEFAULT '',
+                tele_room_link TEXT DEFAULT ''
+            )
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS consultations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                patient_name TEXT NOT NULL,
+                patient_age INTEGER,
+                doctor TEXT NOT NULL DEFAULT 'Attending Specialist',
+                symptoms TEXT NOT NULL,
+                diagnosed_disease TEXT NOT NULL,
+                prescription TEXT NOT NULL,
+                medicine_dispensed TEXT NOT NULL DEFAULT 'None',
+                medicine_cost REAL NOT NULL DEFAULT 0.0,
+                notes TEXT,
+                consultation_date TEXT NOT NULL
+            )
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS inventory (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                medicine_name TEXT NOT NULL UNIQUE,
+                category TEXT NOT NULL,
+                stock_qty INTEGER NOT NULL,
+                min_required INTEGER NOT NULL,
+                unit_price REAL NOT NULL DEFAULT 150.0
+            )
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS billing (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                patient_name TEXT NOT NULL,
+                doctor_assigned TEXT NOT NULL,
+                consultation_fee REAL NOT NULL,
+                medicine_fee REAL NOT NULL DEFAULT 0.0,
+                tax_amount REAL NOT NULL,
+                grand_total REAL NOT NULL,
+                payment_status TEXT NOT NULL,
+                billing_date TEXT NOT NULL
+            )
+        """)
+        medicines = [
+            ('Paracetamol 650mg', 'Analgesic / Antipyretic', 120, 30, 45.0),
+            ('Artemether-Lumefantrine', 'Antimalarial', 15, 10, 240.0),
+            ('Dextromethorphan Syr.', 'Antitussive Cough Syrup', 45, 15, 110.0),
+            ('Budesonide Inhaler', 'Bronchodilator', 8, 10, 380.0),
+            ('Pantoprazole 40mg', 'Antacid / PPI', 350, 100, 95.0),
+            ('Rabeprazole Combo', 'Antacid / GERD Support', 180, 40, 140.0),
+            ('Naproxen 500mg', 'NSAID / Anti-inflammatory', 90, 30, 125.0),
+            ('Febuxostat 40mg', 'Uric Acid Lowering Therapy', 60, 20, 190.0),
+            ('Fluticasone Nasal Spray', 'ENT Nasal Corticosteroid', 55, 15, 310.0),
+            ('Amoxicillin-Clavulanate 625mg', 'Broad-Spectrum Antibiotic', 85, 25, 220.0),
+            ('Betahistine 16mg', 'Antivertigo Agent', 70, 20, 165.0),
+            ('Ciprofloxacin Ear Drops', 'Otic Antibiotic', 40, 15, 85.0),
+            ('Sumatriptan 50mg', 'Antimigraine / Triptan', 75, 20, 260.0),
+            ('Levetiracetam 500mg', 'Anticonvulsant', 110, 30, 290.0),
+            ('Pregabalin 75mg', 'Neuropathic Pain Agent', 95, 25, 210.0),
+            ('Moxifloxacin Eye Drops', 'Ophthalmic Antibiotic', 40, 15, 145.0),
+            ('Carboxymethylcellulose Drops', 'Ocular Lubricant', 65, 20, 130.0),
+            ('Timolol 0.5% Eye Drops', 'Antiglaucoma Agent', 30, 10, 175.0),
+            ('Sertraline 50mg', 'SSRI Antidepressant', 140, 40, 185.0),
+            ('Escitalopram 10mg', 'SSRI Anxiolytic', 160, 40, 195.0),
+            ('Melatonin 5mg', 'Sleep Regulator', 85, 25, 150.0),
+            ('Myo-Inositol + Folic Acid', 'PCOS Metabolic Support', 90, 25, 340.0),
+            ('Mefenamic Acid 250mg', 'Antispasmodic Analgesic', 110, 30, 75.0),
+            ('Folic Acid 5mg', 'Prenatal Supplement', 200, 50, 60.0),
+            ('Calcium + Vitamin D3', 'Bone & Hormonal Support', 150, 40, 180.0),
+            ('Telmisartan 40mg', 'Cardiology', 95, 25, 145.0),
+            ('Torsemide 10mg', 'Cardiology', 80, 20, 95.0),
+            ('Cetirizine 10mg', 'Dermatology', 140, 30, 35.0),
+            ('Clotrimazole Cream', 'Dermatology', 75, 20, 85.0),
+            ('Aceclofenac Combo', 'Orthopedics', 110, 25, 110.0),
+            ('Etoricoxib 90mg', 'Orthopedics', 90, 20, 160.0),
+            ('Mebeverine 135mg', 'Gastroenterology', 85, 20, 180.0),
+            ('Esomeprazole 40mg', 'Gastroenterology', 120, 30, 130.0),
+            ('Tiotropium Rotacaps', 'Pulmonology', 60, 15, 320.0),
+            ('Fluticasone Spray', 'Pulmonology', 70, 15, 290.0),
+            ('Metformin 500mg', 'Endocrinology', 200, 50, 65.0),
+            ('Levothyroxine 50mcg', 'Endocrinology', 160, 40, 115.0),
+            ('Renal Diet Protocol', 'Nephrology', 50, 15, 250.0),
+            ('Potassium Citrate Syr.', 'Urology', 85, 20, 145.0),
+            ('Tamsulosin 0.4mg', 'Urology', 90, 20, 210.0),
+            ('Nitrofurantoin 100mg', 'Urology', 90, 20, 135.0),
+            ('Ondansetron 8mg', 'Oncology', 110, 25, 90.0),
+            ('Hydroxychloroquine 200mg', 'Rheumatology', 110, 25, 180.0),
+            ('Indomethacin 75mg', 'Rheumatology', 80, 20, 120.0),
+            ('IFT Rehab Protocol', 'Physiotherapy', 60, 15, 400.0),
+            ('Ultrasound & Exercise', 'Physiotherapy', 65, 15, 350.0),
+            ('Ferrous Ascorbate', 'Hematology', 150, 35, 160.0),
+            ('Diosmin 500mg', 'Vascular Surgery', 75, 20, 290.0),
+            ('Silicone Scar Gel', 'Plastic Surgery', 40, 10, 550.0),
+            ('Donepezil 5mg', 'Geriatrics', 65, 15, 240.0),
+            ('Gabapentin 300mg', 'Neurosurgery', 95, 25, 210.0),
+            ('Atorvastatin 40mg', 'Cardiothoracic Surgery', 140, 30, 195.0),
+            ('Clopidogrel 75mg', 'Cardiothoracic Surgery', 120, 30, 175.0),
+            ('Ursodeoxycholic Acid', 'Hepatology', 70, 20, 380.0),
+            ('Duloxetine 30mg', 'Pain & Palliative Care', 80, 20, 225.0),
+            ('Surgical Consumables & Dressing Kit', 'General Surgery / OT', 60, 15, 450.0),
+        ]
+        cursor.executemany(
+            "INSERT OR IGNORE INTO inventory (medicine_name, category, stock_qty, min_required, unit_price) VALUES (?, ?, ?, ?, ?)",
+            medicines
         )
-    ''')
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS consultations (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            patient_name TEXT NOT NULL,
-            patient_age INTEGER,
-            doctor TEXT NOT NULL DEFAULT 'Attending Specialist',
-            symptoms TEXT NOT NULL,
-            diagnosed_disease TEXT NOT NULL,
-            prescription TEXT NOT NULL,
-            medicine_dispensed TEXT NOT NULL DEFAULT 'None',
-            medicine_cost REAL NOT NULL DEFAULT 0.0,
-            notes TEXT,
-            consultation_date TEXT NOT NULL
-        )
-    ''')
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS inventory (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            medicine_name TEXT NOT NULL UNIQUE,
-            category TEXT NOT NULL,
-            stock_qty INTEGER NOT NULL,
-            min_required INTEGER NOT NULL,
-            unit_price REAL NOT NULL DEFAULT 150.0
-        )
-    ''')
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS billing (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            patient_name TEXT NOT NULL,
-            doctor_assigned TEXT NOT NULL,
-            consultation_fee REAL NOT NULL,
-            medicine_fee REAL NOT NULL DEFAULT 0.0,
-            tax_amount REAL NOT NULL,
-            grand_total REAL NOT NULL,
-            payment_status TEXT NOT NULL,
-            billing_date TEXT NOT NULL
-        )
-    ''')
-    medicines = [
-        ('Paracetamol 650mg', 'Analgesic / Antipyretic', 120, 30, 45.0),
-        ('Artemether-Lumefantrine', 'Antimalarial', 15, 10, 240.0),
-        ('Dextromethorphan Syr.', 'Antitussive Cough Syrup', 45, 15, 110.0),
-        ('Budesonide Inhaler', 'Bronchodilator', 8, 10, 380.0),
-        ('Pantoprazole 40mg', 'Antacid / PPI', 350, 100, 95.0),
-        ('Rabeprazole Combo', 'Antacid / GERD Support', 180, 40, 140.0),
-        ('Naproxen 500mg', 'NSAID / Anti-inflammatory', 90, 30, 125.0),
-        ('Febuxostat 40mg', 'Uric Acid Lowering Therapy', 60, 20, 190.0),
-        ('Fluticasone Nasal Spray', 'ENT Nasal Corticosteroid', 55, 15, 310.0),
-        ('Amoxicillin-Clavulanate 625mg', 'Broad-Spectrum Antibiotic', 85, 25, 220.0),
-        ('Betahistine 16mg', 'Antivertigo Agent', 70, 20, 165.0),
-        ('Ciprofloxacin Ear Drops', 'Otic Antibiotic', 40, 15, 85.0),
-        ('Sumatriptan 50mg', 'Antimigraine / Triptan', 75, 20, 260.0),
-        ('Levetiracetam 500mg', 'Anticonvulsant', 110, 30, 290.0),
-        ('Pregabalin 75mg', 'Neuropathic Pain Agent', 95, 25, 210.0),
-        ('Moxifloxacin Eye Drops', 'Ophthalmic Antibiotic', 40, 15, 145.0),
-        ('Carboxymethylcellulose Drops', 'Ocular Lubricant', 65, 20, 130.0),
-        ('Timolol 0.5% Eye Drops', 'Antiglaucoma Agent', 30, 10, 175.0),
-        ('Sertraline 50mg', 'SSRI Antidepressant', 140, 40, 185.0),
-        ('Escitalopram 10mg', 'SSRI Anxiolytic', 160, 40, 195.0),
-        ('Melatonin 5mg', 'Sleep Regulator', 85, 25, 150.0),
-        ('Myo-Inositol + Folic Acid', 'PCOS Metabolic Support', 90, 25, 340.0),
-        ('Mefenamic Acid 250mg', 'Antispasmodic Analgesic', 110, 30, 75.0),
-        ('Folic Acid 5mg', 'Prenatal Supplement', 200, 50, 60.0),
-        ('Calcium + Vitamin D3', 'Bone & Hormonal Support', 150, 40, 180.0)
-    ]
-    cursor.executemany(
-        "INSERT OR IGNORE INTO inventory (medicine_name, category, stock_qty, min_required, unit_price) VALUES (?, ?, ?, ?, ?)",
-        medicines
-    )
-    conn.commit()
-    conn.close()
+        conn.commit()
 
 def build_prescription_pdf(name, doctor, disease, symptoms, rx, notes):
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=40, leftMargin=40, topMargin=40, bottomMargin=40)
     styles = getSampleStyleSheet()
-    title_style = ParagraphStyle('DocTitle', parent=styles['Heading1'], alignment=TA_CENTER, textColor='#1e3d59', fontSize=24, spaceAfter=6)
+    title_style = ParagraphStyle('DocTitle', parent=styles['Heading1'], alignment=TA_CENTER, textColor='#1e3d59', fontSize=20, spaceAfter=6)
     sub_style = ParagraphStyle('DocSub', parent=styles['Normal'], alignment=TA_CENTER, textColor='#17b978', fontSize=10, spaceAfter=20)
     meta_style = ParagraphStyle('DocMeta', parent=styles['Normal'], fontSize=11, leading=16, spaceAfter=8)
     section_title = ParagraphStyle('SecTitle', parent=styles['Heading3'], textColor='#1e3d59', fontSize=14, spaceBefore=12, spaceAfter=6)
     body_style = ParagraphStyle('DocBody', parent=styles['Normal'], fontSize=11, leading=16, leftIndent=10)
     story = [
-        Paragraph("🏥 PATIENT HEALTH MANAGEMENT SYSTEM", title_style),
-        Paragraph("E-Health Portal Automated Prescription Record System", sub_style),
+        Paragraph("🏥 GOVARDHAN MULTISPECIALTY HOSPITAL & E-HEALTH PORTAL", title_style),
+        Paragraph("Simhachalam Hills, Visakhapatnam – 530029 | Automated Clinical Prescription", sub_style),
         Paragraph(f"<b>Date:</b> {datetime.now().strftime('%Y-%m-%d %H:%M')}", meta_style),
         Paragraph(f"<b>Patient Name:</b> {name}", meta_style),
-        Paragraph(f"<b>Attending Doctor:</b> {doctor}", meta_style),
+        Paragraph(f"<b>Attending Specialist:</b> {doctor}", meta_style),
         Spacer(1, 10),
         Paragraph("Clinical Diagnostics Summary", section_title),
         Paragraph(f"<b>Presenting Symptoms:</b> {symptoms}", body_style),
         Paragraph(f"<b>Inferred Final Diagnosis:</b> {disease}", body_style),
         Spacer(1, 10),
         Paragraph("💊 Prescribed Medications (Rx Options)", section_title),
-        Paragraph(rx.replace('\n', '<br/>'), body_style),
+        Paragraph(str(rx).replace('\n', '<br/>'), body_style),
         Spacer(1, 10),
         Paragraph("📝 Lifestyle Advice & Clinical Notes", section_title),
         Paragraph(notes if notes else "No additional restrictions specified.", body_style),
@@ -210,7 +251,7 @@ def build_invoice_pdf(invoice_id, name, doctor, base_fee, med_fee, med_name, tax
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=50, leftMargin=50, topMargin=50, bottomMargin=50)
     styles = getSampleStyleSheet()
-    brand_title = ParagraphStyle('InvBrand', parent=styles['Heading1'], alignment=TA_CENTER, textColor='#1e3d59', fontSize=22, spaceAfter=4)
+    brand_title = ParagraphStyle('InvBrand', parent=styles['Heading1'], alignment=TA_CENTER, textColor='#1e3d59', fontSize=20, spaceAfter=4)
     brand_sub = ParagraphStyle('InvSub', parent=styles['Normal'], alignment=TA_CENTER, textColor='#777777', fontSize=9, spaceAfter=25)
     inv_title = ParagraphStyle('InvTitle', parent=styles['Heading2'], textColor='#1e3d59', fontSize=14, spaceAfter=15)
     meta_style = ParagraphStyle('InvMeta', parent=styles['Normal'], fontSize=10, leading=14, spaceAfter=6)
@@ -218,10 +259,10 @@ def build_invoice_pdf(invoice_id, name, doctor, base_fee, med_fee, med_name, tax
     total_style = ParagraphStyle('TblTotal', parent=styles['Heading3'], textColor='#17b978', fontSize=12, leading=16)
     footer_style = ParagraphStyle('InvFoot', parent=styles['Normal'], alignment=TA_CENTER, textColor='#888888', fontSize=8, spaceBefore=40)
     story = [
-        Paragraph("🏥 PATIENT HEALTH MANAGEMENT SYSTEM", brand_title),
-        Paragraph("123 Health Boulevard, Wellness District | Support: +91 99999 88888", brand_sub),
+        Paragraph("🏥 GOVARDHAN MULTISPECIALTY HOSPITAL", brand_title),
+        Paragraph("Simhachalam Hills, Simhachalam North, Visakhapatnam – 530029 | Helpline: +91 99999 88888", brand_sub),
         Paragraph("<b>PATIENT INVOICE RECEIPT</b>", inv_title),
-        Paragraph(f"<b>Invoice ID:</b> #LL-2026-{invoice_id}", meta_style),
+        Paragraph(f"<b>Invoice ID:</b> #GMH-2026-{invoice_id}", meta_style),
         Paragraph(f"<b>Date/Time:</b> {date_str}", meta_style),
         Paragraph(f"<b>Patient Name:</b> {name}", meta_style),
         Paragraph(f"<b>Attending Clinician:</b> {doctor}", meta_style),

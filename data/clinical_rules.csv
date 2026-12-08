@@ -1,4 +1,4 @@
-symptom,doctor,disease,prescription,medicine
+﻿symptom,doctor,disease,prescription,medicine
 High Fever & Chills,Dr. Sharma (General Medicine),Viral Influenza,"Symptomatic relief: Tab. Paracetamol 650mg TDS, Hydration therapy, Rest.",Paracetamol 650mg
 High Fever & Chills,Dr. Sharma (General Medicine),Malaria Parasitism,"Antimalarial course: Tab. Artemether-Lumefantrine regimen as directed.",Artemether-Lumefantrine
 Chronic Cough & Shortness of Breath,Dr. Sharma (General Medicine),Acute Bronchitis,"Cough suppressant: Syr. Dextromethorphan 10ml TDS & Warm saline gargles.",Dextromethorphan Syr.
@@ -29,3 +29,35 @@ Irregular Menstrual Cycles & Pelvic Pain,Dr. Anjali (Gynecology),Polycystic Ovar
 Irregular Menstrual Cycles & Pelvic Pain,Dr. Anjali (Gynecology),Primary Dysmenorrhea,"Antispasmodic relief: Tab. Mefenamic Acid 250mg + Dicyclomine 10mg SOS during pain.",Mefenamic Acid 250mg
 Prenatal Checkup & Hormonal Imbalance,Dr. Anjali (Gynecology),Routine Antenatal Care,"Prenatal Supplements: Tab. Folic Acid 5mg OD + Iron & Calcium supplements daily.",Folic Acid 5mg
 Prenatal Checkup & Hormonal Imbalance,Dr. Anjali (Gynecology),Perimenopausal Syndrome,"Hormonal & Bone Support: Calcium + Vitamin D3 OD + gynecological follow-up.",Calcium + Vitamin D3
+Chest Pain & Hypertension,Dr. Karthik (Cardiology),Essential Hypertension,"Antihypertensive therapy: Tab. Telmisartan 40mg OD morning, low-sodium diet.",Telmisartan 40mg
+Chest Pain & Hypertension,Dr. Karthik (Cardiology),Fluid Overload / Edema,"Loop diuretic therapy: Tab. Torsemide 10mg OD morning with potassium monitoring.",Torsemide 10mg
+Skin Rash & Itching,Dr. Sneha (Dermatology),Allergic Dermatitis,"Antihistamine control: Tab. Cetirizine 10mg HS for 7 days & emollient lotion.",Cetirizine 10mg
+Skin Rash & Itching,Dr. Sneha (Dermatology),Cutaneous Candidiasis,"Topical antifungal: Apply Clotrimazole Cream BD on affected area for 14 days.",Clotrimazole Cream
+Back Pain & Knee Stiffness,Dr. Vikram (Orthopedics),Osteoarthritis,"Analgesic anti-inflammatory: Tab. Aceclofenac Combo BD after food for 5 days.",Aceclofenac Combo
+Back Pain & Knee Stiffness,Dr. Vikram (Orthopedics),Acute Lumbar Spondylosis,"COX-2 selective relief: Tab. Etoricoxib 90mg OD after meals + physiotherapy.",Etoricoxib 90mg
+Bloating & Indigestion,Dr. Ramesh (Gastroenterology),Irritable Bowel Syndrome (IBS),"Antispasmodic relief: Tab. Mebeverine 135mg TDS 20 mins before meals.",Mebeverine 135mg
+Bloating & Indigestion,Dr. Ramesh (Gastroenterology),Erosive Esophagitis,"Acid suppression: Cap. Esomeprazole 40mg OD before breakfast for 14 days.",Esomeprazole 40mg
+Wheezing & Chronic Bronchitis,Dr. Divya (Pulmonology),COPD Maintenance,"Long-acting bronchodilator: Tiotropium Rotacaps 18mcg OD via Rotahaler.",Tiotropium Rotacaps
+Wheezing & Chronic Bronchitis,Dr. Divya (Pulmonology),Allergic Rhinitis & Asthma,"Inhaled corticosteroid: Fluticasone Spray 2 puffs BD with spacer.",Fluticasone Spray
+High Blood Sugar & Fatigue,Dr. Suresh (Endocrinology),Type 2 Diabetes Mellitus,"Glycemic control: Tab. Metformin 500mg BD with meals + HbA1c follow-up.",Metformin 500mg
+High Blood Sugar & Fatigue,Dr. Suresh (Endocrinology),Primary Hypothyroidism,"Thyroid replacement: Tab. Levothyroxine 50mcg OD empty stomach morning.",Levothyroxine 50mcg
+Swelling & Reduced Urine Output,Dr. Lakshmi (Nephrology),Chronic Kidney Disease (Stage 2-3),"Nephro-protective nutrition: Renal Diet Protocol + BP & creatinine monitoring.",Renal Diet Protocol
+Painful Urination & Flank Pain,Dr. Arvind (Urology),Renal Calculi (Kidney Stones),"Alkalinizer therapy: Potassium Citrate Syr. 10ml TDS diluted in water.",Potassium Citrate Syr.
+Painful Urination & Flank Pain,Dr. Arvind (Urology),Benign Prostatic Hyperplasia (BPH),"Alpha-blocker therapy: Tab. Tamsulosin 0.4mg OD at bedtime.",Tamsulosin 0.4mg
+Painful Urination & Flank Pain,Dr. Arvind (Urology),Acute Urinary Tract Infection,"Urinary antiseptic: Cap. Nitrofurantoin 100mg BD after meals for 5 days.",Nitrofurantoin 100mg
+Chemotherapy Nausea & Screening,Dr. Nandini (Oncology),Chemotherapy-Induced Nausea,"Antiemetic prophylaxis: Tab. Ondansetron 8mg BD 30 mins prior to therapy.",Ondansetron 8mg
+Morning Joint Stiffness & Lupus,Dr. Harish (Rheumatology),Systemic Lupus / Rheumatoid Care,"DMARD therapy: Tab. Hydroxychloroquine 200mg BD after meals + eye screening.",Hydroxychloroquine 200mg
+Morning Joint Stiffness & Lupus,Dr. Harish (Rheumatology),Acute Inflammatory Flare,"NSAID flare control: Cap. Indomethacin 75mg SR OD after food.",Indomethacin 75mg
+Post-Surgery Mobility Rehab,Dr. Kavitha (Physiotherapy),Post-Op Joint Stiffness,"Electrotherapy & rehab: IFT Rehab Protocol 5 sessions + home ROM exercises.",IFT Rehab Protocol
+Post-Surgery Mobility Rehab,Dr. Kavitha (Physiotherapy),Rotator Cuff / Tendon Strain,"Therapeutic modalities: Ultrasound & Exercise supervised 3x/week.",Ultrasound & Exercise
+Severe Anemia & Weakness,Dr. Siddharth (Hematology),Iron Deficiency Anemia,"Hematinic therapy: Tab. Ferrous Ascorbate OD after lunch for 60 days.",Ferrous Ascorbate
+Leg Swelling & Varicose Veins,Dr. Mohan (Vascular Surgery),Chronic Venous Insufficiency,"Venoactive therapy: Tab. Diosmin 500mg BD + graduated compression stockings.",Diosmin 500mg
+Post-Burn / Surgical Scar Care,Dr. Priyanka (Plastic Surgery),Hypertrophic Scar Management,"Topical scar therapy: Apply Silicone Scar Gel BD gently for 8 weeks.",Silicone Scar Gel
+Memory Loss & Senior Care,Dr. Subramanian (Geriatrics),Mild Cognitive Impairment,"Cognitive support: Tab. Donepezil 5mg OD at bedtime + caregiver review.",Donepezil 5mg
+Spine Compression & Nerve Pain,Dr. Venkat (Neurosurgery),Cervical / Lumbar Radiculopathy,"Neuropathic control: Cap. Gabapentin 300mg HS + MRI spine evaluation.",Gabapentin 300mg
+Post-Bypass / Cardiac Surgery Care,Dr. Prasad (Cardiothoracic Surgery),Coronary Artery Disease Post-Op,"Lipid & antiplatelet care: Tab. Atorvastatin 40mg HS + Clopidogrel 75mg OD.",Atorvastatin 40mg
+Fatty Liver & Jaundice,Dr. Swathi (Hepatology),Non-Alcoholic Steatohepatitis (NASH),"Hepatoprotective therapy: Tab. Ursodeoxycholic Acid 300mg BD with meals.",Ursodeoxycholic Acid
+Chronic Neuropathic Pain,Dr. Madhavi (Pain & Palliative Care),Chronic Pain Syndrome,"Central pain modulation: Cap. Duloxetine 30mg OD morning for 4 weeks.",Duloxetine 30mg
+Hernia / Appendectomy Surgical Eval,Dr. Raghu (General Surgery / OT),Inguinal Hernia / Laparoscopic Prep,"Pre-op surgical prep: Surgical Consumables & Dressing Kit + anesthesia workup.",Surgical Consumables & Dressing Kit
+Toothache & Gum Swelling,Dr. Pooja (Dentistry & Maxillofacial),Acute Dental Abscess,"Dental infection protocol: Amoxicillin-Clavulanate 625mg BD + warm saline rinse.",Amoxicillin-Clavulanate 625mg
+Acute Trauma & High Fever Triage,Dr. Arjun (Emergency & Trauma Care),Acute Febrile / Trauma Stabilization,"Emergency stabilization: Paracetamol 650mg stat + vitals & trauma protocol.",Paracetamol 650mg
