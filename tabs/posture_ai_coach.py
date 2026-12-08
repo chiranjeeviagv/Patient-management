@@ -11,15 +11,9 @@ def render(doctors_df=None):
 
     with st.container(border=True):
         c1, c2, c3 = st.columns(3)
-        c1.markdown("**1. Grant Camera Access**
-
-Click **Start Posture Camera** and sit or stand 1.5–2 meters from your webcam.")
-        c2.markdown("**2. Real-Time Angle Analysis**
-
-Measures **Neck/Head Forward Tilt**, **Shoulder Symmetry**, and **Torso Upright Alignment**.")
-        c3.markdown("**3. Instant Corrective Guidance**
-
-Receive live ergonomic cues and route directly to **Orthopedics** or **Physiotherapy** if needed.")
+        c1.markdown("**1. Grant Camera Access**\n\nClick **Start Posture Camera** and sit or stand 1.5–2 meters from your webcam.")
+        c2.markdown("**2. Real-Time Angle Analysis**\n\nMeasures **Neck/Head Forward Tilt**, **Shoulder Symmetry**, and **Torso Upright Alignment**.")
+        c3.markdown("**3. Instant Corrective Guidance**\n\nReceive live ergonomic cues and route directly to **Orthopedics** or **Physiotherapy** if needed.")
 
     posture_widget_html = """
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 14px; padding: 18px;">
@@ -171,7 +165,6 @@ Receive live ergonomic cues and route directly to **Orthopedics** or **Physiothe
                     drawingUtils.drawLandmarks(lm, { radius: 4, color: "#17b978" });
                     drawingUtils.drawConnectors(lm, PoseLandmarker.POSE_CONNECTIONS, { color: "#38bdf8", lineWidth: 2 });
 
-                    // Key landmarks: 7=Left Ear, 8=Right Ear, 11=Left Shoulder, 12=Right Shoulder, 23=Left Hip, 24=Right Hip
                     const earX = (lm[7].x + lm[8].x) / 2;
                     const earY = (lm[7].y + lm[8].y) / 2;
                     const shX = (lm[11].x + lm[12].x) / 2;
