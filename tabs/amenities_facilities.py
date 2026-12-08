@@ -8,7 +8,6 @@ def render():
         "Govardhan Multispecialty Hospital (Simhachalam Hills, Visakhapatnam)."
     )
 
-    # Top Quick-Access Highlight Strip
     h1, h2, h3, h4 = st.columns(4)
     h1.metric("Emergency & Trauma", "24 × 7", "Dedicated Resuscitation Bay")
     h2.metric("Diagnostics & Pharmacy", "24 × 7", "NABL Lab • MRI/CT • Dispensary")
@@ -69,12 +68,6 @@ def render():
     with st.container(border=True):
         st.markdown("#### 📞 Quick Concierge & Facility Assistance")
         c1, c2, c3 = st.columns(3)
-        c1.info("🚑 **24×7 Ambulance & Trauma:**
-
-`+91 891-255-8888`")
-        c2.info("🧪 **Home Lab & Pharmacy Delivery:**
-
-`+91 99999 88888`")
-        c3.info("🛡️ **Insurance / TPA Desk:**
-
-Ground Floor, Block A (08:00 AM – 08:00 PM)")
+        c1.info("🚑 **24×7 Ambulance & Trauma:**\n\n`+91 891-255-8888`")
+        c2.info("🧪 **Home Lab & Pharmacy Delivery:**\n\n`+91 99999 88888`")
+        c3.info("🛡️ **Insurance / TPA Desk:**\n\nGround Floor, Block A (08:00 AM – 08:00 PM)")
